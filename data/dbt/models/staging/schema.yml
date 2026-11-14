@@ -1,0 +1,147 @@
+version: 2
+
+sources:
+  - name: gcc_raw
+    description: "Raw GCC Control Tower tables seeded from source systems (Illustrative data · Pilot)"
+    database: "{{ env_var('DB_NAME', 'gcc_control_tower') }}"
+    schema: public
+    tables:
+      - name: users
+        description: "GCC Control Tower application users"
+        columns:
+          - name: id
+            description: "Primary key"
+            tests: [unique, not_null]
+          - name: email
+            tests: [unique, not_null]
+          - name: role
+            tests:
+              - not_null
+              - accepted_values:
+                  values: ['gcc_leader', 'function_head', 'hq_stakeholder', 'admin']
+
+      - name: gcc_functions
+        description: "The 8 GCC functional groups"
+        columns:
+          - name: id
+            tests: [unique, not_null]
+          - name: code
+            tests: [unique, not_null]
+          - name: name
+            tests: [not_null]
+
+      - name: headcount_snapshots
+        description: "Monthly headcount snapshots per function from Workday HCM"
+        columns:
+          - name: id
+            tests: [unique, not_null]
+          - name: function_id
+            tests: [not_null, relationships: {to: ref('gcc_functions'), field: id}]
+          - name: snapshot_date
+            tests: [not_null]
+          - name: headcount
+            tests:
+              - not_null
+              - dbt_utils.expression_is_true:
+                  expression: ">= 0"
+
+      - name: close_stages
+        description: "Month-end close stages for each accounting period"
+        columns:
+          - name: id
+            tests: [unique, not_null]
+          - name: period
+            tests: [not_null]
+          - name: completion_pct
+            tests:
+              - dbt_utils.expression_is_true:
+                  expression: "between 0 and 100"
+
+      - name: close_tasks
+        description: "Individual close tasks under each stage"
+        columns:
+          - name: id
+            tests: [unique, not_null]
+          - name: stage_id
+            tests: [not_null]
+
+      - name: reconciliation_exceptions
+        description: "Open and historical reconciliation exceptions"
+        columns:
+          - name: id
+            tests: [unique, not_null]
+          - name: function_id
+            tests: [not_null]
+          - name: variance_amount
+            tests: [not_null]
+
+      - name: data_pipelines
+        description: "Data pipeline registry with SLA and health status"
+        columns:
+          - name: id
+            tests: [unique, not_null]
+          - name: code
+            tests: [unique, not_null]
+          - name: status
+            tests:
+              - accepted_values:
+                  values: ['fresh', 'stale', 'failed', 'running']
+
+      - name: metrics
+        description: "KPI metrics with trust metadata"
+        columns:
+          - name: id
+            tests: [unique, not_null]
+          - name: code
+            tests: [unique, not_null]
+
+      - name: early_warnings
+        description: "Active operational warnings and alerts"
+        columns:
+          - name: id
+            tests: [unique, not_null]
+          - name: code
+            tests: [unique, not_null]
+          - name: severity
+            tests:
+              - accepted_values:
+                  values: ['info', 'warning', 'critical']
+
+models:
+  - name: stg_headcount
+    description: "Cleaned headcount snapshots with derived vacancy rate"
+    columns:
+      - name: headcount_snapshot_id
+        tests: [unique, not_null]
+      - name: function_code
+        tests: [not_null]
+      - name: headcount
+        tests:
+          - dbt_utils.expression_is_true:
+              expression: ">= 0"
+
+  - name: stg_close_tasks
+    description: "Close tasks joined with stage and function data"
+    columns:
+      - name: task_id
+        tests: [unique, not_null]
+
+  - name: stg_reconciliation
+    description: "Reconciliation exceptions with SLA and materiality tiers"
+    columns:
+      - name: exception_id
+        tests: [unique, not_null]
+      - name: sla_bucket
+        tests:
+          - accepted_values:
+              values: ['breach', 'at_risk', 'within_sla']
+
+  - name: stg_pipelines
+    description: "Data pipelines with SLA adherence flags"
+    columns:
+      - name: pipeline_id
+        tests: [unique, not_null]
+      - name: health_level
+        tests:
+          - accepted_values:
+              values: ['critical', 'warning', 'info', 'ok']

@@ -1,0 +1,4 @@
+# Seed generator dependencies (standalone — no FastAPI)
+psycopg2-binary>=2.9.9
+passlib[bcrypt]>=1.7.4
+python-dotenv>=1.0.0

@@ -1,0 +1,76 @@
+version: 2
+
+models:
+  - name: dim_function
+    description: >
+      Dimension: GCC functional groups with current headcount, head-of-function,
+      and cost center. One row per function. (Illustrative data · Pilot)
+    columns:
+      - name: id
+        tests: [unique, not_null]
+      - name: code
+        tests: [unique, not_null]
+      - name: headcount
+        tests:
+          - dbt_utils.expression_is_true:
+              expression: ">= 0"
+      - name: data_label
+        tests: [not_null]
+
+  - name: dim_metric
+    description: >
+      Dimension: KPI metrics catalogue with current values, trend data,
+      and trust/certification metadata. (Illustrative data · Pilot)
+    columns:
+      - name: id
+        tests: [unique, not_null]
+      - name: code
+        tests: [unique, not_null]
+      - name: trust_level
+        tests:
+          - accepted_values:
+              values: ['certified', 'indicative']
+
+  - name: fact_close_stage
+    description: >
+      Fact: Month-end close stages for the current period with task-level
+      risk aggregations. One row per stage. (Illustrative data · Pilot)
+    columns:
+      - name: stage_id
+        tests: [unique, not_null]
+      - name: completion_pct
+        tests:
+          - dbt_utils.expression_is_true:
+              expression: "between 0 and 100"
+      - name: completion_band
+        tests:
+          - accepted_values:
+              values: ['complete', 'on_track', 'at_risk', 'behind', 'not_started']
+
+  - name: fact_headcount_daily
+    description: >
+      Fact: Monthly headcount snapshots per function with MoM and YoY
+      deltas. One row per function per period. (Illustrative data · Pilot)
+    columns:
+      - name: headcount_snapshot_id
+        tests: [unique, not_null]
+      - name: current_hc
+        tests:
+          - dbt_utils.expression_is_true:
+              expression: ">= 0"
+
+  - name: fact_reconciliation
+    description: >
+      Fact: Reconciliation exceptions with aging buckets, risk scores, and
+      function-level rollups. (Illustrative data · Pilot)
+    columns:
+      - name: exception_id
+        tests: [unique, not_null]
+      - name: sla_bucket
+        tests:
+          - accepted_values:
+              values: ['breach', 'at_risk', 'within_sla']
+      - name: risk_score
+        tests:
+          - dbt_utils.expression_is_true:
+              expression: ">= 0"
